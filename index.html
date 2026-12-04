@@ -5,161 +5,698 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AhaBoard AI Tutor</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: 'Patrick Hand', cursive; }
-    .font-marker { font-family: 'Caveat', cursive; }
-    .board-grid {
-      background-color: #ffffff;
-      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
-      background-size: 22px 22px;
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-board { font-family: 'Caveat', cursive; }
+    .grid-light {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 24px 24px;
     }
-    .board-dark {
-      background-color: #0f172a;
-      background-image: radial-gradient(#334155 1.25px, transparent 1.25px);
-      background-size: 22px 22px;
-      color: #f8fafc;
+    .grid-dark {
+      background-color: #090d16;
+      background-image:
+        linear-gradient(to right, rgba(51, 65, 85, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.28) 1px, transparent 1px);
+      background-size: 24px 24px;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-100 text-slate-900">
-  <div id="audioBanner" class="bg-amber-300 text-slate-950 px-4 py-2 flex items-center justify-between gap-2">
-    <span class="font-bold text-sm sm:text-base">🔊 Awaaz ke liye tap karein</span>
-    <button onclick="unlockAudio()" class="bg-slate-950 text-white px-3 py-1 rounded-lg text-sm font-bold">Enable Voice</button>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+  <!-- Voice Unlock Strip -->
+  <div id="voiceBanner" class="bg-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
+    <span>🔊 Bol kar padhne ke liye Enable Voice dabayein</span>
+    <button type="button" onclick="enableVoiceBanner()" class="bg-slate-950 text-amber-300 px-3 py-1 rounded-lg font-bold shrink-0">
+      Enable Voice
+    </button>
   </div>
 
-  <header class="bg-slate-950 text-white px-4 py-3 flex flex-col gap-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h1 class="font-marker text-3xl font-bold text-amber-300">AhaBoard AI Tutor</h1>
-      <div class="flex items-center gap-2 text-xs sm:text-sm">
-        <button id="voiceBtn" onclick="toggleVoice()" class="bg-emerald-600 px-3 py-1.5 rounded-lg font-bold">🔊 Voice ON</button>
-        <button onclick="toggleTheme()" class="bg-slate-800 px-3 py-1.5 rounded-lg">🌑 Dark</button>
+  <!-- Top Bar & Prompt -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-6 py-3 sticky top-0 z-20 backdrop-blur">
+    <div class="max-w-7xl mx-auto flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-board text-2xl font-bold text-white shadow">
+            A
+          </div>
+          <div>
+            <h1 class="font-board text-2xl sm:text-3xl font-bold tracking-wide text-white leading-none">
+              AhaBoard <span class="text-indigo-400">AI Tutor</span>
+            </h1>
+            <p class="text-[11px] text-slate-400">Auto-Teach Voice • Detailed Hinglish + English • Visual Board</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+          <span id="statusPill" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold">
+            Ready
+          </span>
+          <button type="button" id="autoPlayBtn" onclick="toggleAutoPlay()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
+            ▶ Auto-Teach: ON
+          </button>
+          <select id="rateSelect" onchange="updateRate()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 font-semibold">
+            <option value="0.9">0.9x</option>
+            <option value="1.0" selected>1.0x</option>
+            <option value="1.15">1.15x</option>
+          </select>
+          <button type="button" id="voiceToggleBtn" onclick="toggleVoice()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+            🔊 Voice ON
+          </button>
+          <button type="button" id="themeBtn" onclick="toggleTheme()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold">
+            ☀️ Light
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="flex gap-2">
-      <input id="qInput" type="text" placeholder="Koi sawaal ya topic likho..." class="flex-1 bg-white text-slate-900 px-3.5 py-2 rounded-xl text-lg" onkeydown="if(event.key==='Enter') askAI()" />
-      <button id="askBtn" onclick="askAI()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl">Padhao ▶</button>
+
+      <form id="tutorForm" onsubmit="onAskSubmit(event)" class="flex gap-2">
+        <input
+          id="topicInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Topic ya sawaal likho (e.g. Moment of Inertia, Stress & Strain, Bending Moment)..."
+          class="flex-1 bg-slate-950 text-white placeholder-slate-500 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-2.5 text-sm sm:text-base"
+        />
+        <button
+          type="submit"
+          id="askSubmitBtn"
+          class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base shrink-0 transition"
+        >
+          Padhao ▶
+        </button>
+      </form>
     </div>
   </header>
 
-  <main id="board" class="flex-1 board-grid p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
-    <section class="lg:col-span-6 bg-white/90 border-2 border-slate-300 rounded-2xl p-4 flex flex-col justify-between">
-      <div>
-        <h2 id="topicTitle" class="font-marker text-3xl font-bold text-indigo-700 mb-3">Board Ready</h2>
-        <div id="stepsBox" class="space-y-3 min-h-[260px]">
-          <p class="text-slate-600 text-lg">Upar apna sawaal likho aur <strong>Padhao</strong> dabao.</p>
-        </div>
-      </div>
-      <div class="mt-4 pt-3 border-t border-dashed border-slate-300 flex items-center justify-between">
-        <span id="stepCount" class="text-sm font-bold">0 / 0</span>
-        <div class="flex gap-2">
-          <button onclick="prevStep()" class="px-3 py-1.5 rounded-xl border border-slate-400 font-bold">◀ Prev</button>
-          <button onclick="speakStep()" class="px-3 py-1.5 rounded-xl bg-amber-300 text-slate-950 font-bold">🔁 Speak</button>
-          <button onclick="nextStep()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">Next ▶</button>
-        </div>
-      </div>
-    </section>
+  <!-- Main Workspace -->
+  <main id="workspace" class="flex-1 grid-dark p-3 sm:p-5">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 h-full">
+      <!-- Left: Step-by-Step AI Lesson -->
+      <section id="lessonCard" class="lg:col-span-6 bg-slate-900/90 text-slate-100 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl">
+        <div>
+          <div class="flex items-start justify-between gap-2 pb-3 mb-4 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] uppercase tracking-wider text-indigo-400 font-bold">Live AI Teacher</span>
+              <h2 id="lessonTitle" class="font-board text-3xl sm:text-4xl font-bold text-white leading-tight">
+                Board Ready
+              </h2>
+            </div>
+            <span id="stepCounter" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+              0 / 0
+            </span>
+          </div>
 
-    <section class="lg:col-span-6 bg-white/95 border-2 border-slate-300 rounded-2xl p-4 flex flex-col">
-      <div class="flex items-center justify-between mb-2">
-        <span class="font-bold">✏️ Draw Board</span>
-        <button onclick="clearBoard()" class="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 text-sm font-bold">Clear</button>
-      </div>
-      <div class="flex-1 min-h-[280px] border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white">
-        <canvas id="pad" class="w-full h-full touch-none block"></canvas>
-      </div>
-    </section>
+          <div id="stepsContainer" class="space-y-3 min-h-[280px] max-h-[520px] overflow-y-auto pr-1">
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-300 text-sm sm:text-base leading-relaxed">
+              Upar topic likho aur <strong>Padhao ▶</strong> dabao. AI step-by-step Hinglish + English mein samjhayega, bol kar padhayega, aur right board par diagram banayega.
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="prevStep()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold">
+              ◀ Prev
+            </button>
+            <button type="button" onclick="nextStep()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold">
+              Next ▶
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="speakFromCurrent(true)" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold">
+              🔊 Bol Kar Padhao
+            </button>
+            <button type="button" onclick="stopVoice(true)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold">
+              ⏹ Stop
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Visual Board + Scratchpad -->
+      <section id="canvasCard" class="lg:col-span-6 bg-slate-900/90 text-slate-100 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">Visual Board</span>
+            <h2 class="font-board text-2xl sm:text-3xl font-bold text-white leading-none">
+              Diagram & Scratchpad
+            </h2>
+          </div>
+          <div class="flex items-center gap-1.5 sm:gap-2 text-xs">
+            <button type="button" onclick="setPen('#38bdf8', 3)" class="w-6 h-6 rounded-full bg-sky-400 ring-2 ring-white"></button>
+            <button type="button" onclick="setPen('#facc15', 3)" class="w-6 h-6 rounded-full bg-yellow-400"></button>
+            <button type="button" onclick="setPen('#f472b6', 3)" class="w-6 h-6 rounded-full bg-pink-400"></button>
+            <button type="button" onclick="drawAutoDiagram()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+              📐 Redraw
+            </button>
+            <button type="button" onclick="clearCanvas()" class="px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white font-semibold">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 min-h-[300px] sm:min-h-[380px] rounded-xl overflow-hidden border border-slate-700 bg-slate-950 relative">
+          <canvas id="whiteboardCanvas" class="w-full h-full block touch-none"></canvas>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
-    let voiceOn = true, steps = [], idx = 0, drawing = false, lx = 0, ly = 0;
-    const pad = document.getElementById("pad"), ctx = pad.getContext("2d");
+    let voiceEnabled = true;
+    let autoTeachEnabled = true;
+    let speechRate = 1.0;
+    let darkMode = true;
+    let stepsData = [];
+    let currentStepIdx = 0;
+    let activeDiagramSpec = null;
+    let penColor = "#38bdf8";
+    let penWidth = 3;
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    let requestSeq = 0;
+    let speakSession = 0;
 
-    function resizePad() {
-      const p = pad.parentElement, tmp = document.createElement("canvas");
-      tmp.width = pad.width; tmp.height = pad.height;
-      tmp.getContext("2d").drawImage(pad, 0, 0);
-      pad.width = p.clientWidth; pad.height = p.clientHeight;
-      ctx.drawImage(tmp, 0, 0);
-    }
-    window.addEventListener("resize", resizePad);
-    window.addEventListener("DOMContentLoaded", resizePad);
+    const canvas = document.getElementById("whiteboardCanvas");
+    const ctx = canvas.getContext("2d");
 
-    function getPt(e) {
-      const r = pad.getBoundingClientRect();
-      const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
-      const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
-      return { x: x * (pad.width / r.width), y: y * (pad.height / r.height) };
-    }
-    pad.addEventListener("pointerdown", e => { drawing = true; const p = getPt(e); lx = p.x; ly = p.y; });
-    pad.addEventListener("pointermove", e => {
-      if (!drawing) return;
-      const p = getPt(e);
-      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(p.x, p.y);
-      ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#1d4ed8"; ctx.stroke();
-      lx = p.x; ly = p.y;
-    });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => pad.addEventListener(ev, () => drawing = false));
-    function clearBoard() { ctx.clearRect(0, 0, pad.width, pad.height); }
-
-    function unlockAudio() {
-      if (window.speechSynthesis) window.speechSynthesis.speak(new SpeechSynthesisUtterance("Voice ready"));
-      document.getElementById("audioBanner").classList.add("hidden");
-    }
-    function toggleVoice() {
-      voiceOn = !voiceOn;
-      document.getElementById("voiceBtn").textContent = voiceOn ? "🔊 Voice ON" : "🔇 Voice OFF";
-      if (!voiceOn && window.speechSynthesis) window.speechSynthesis.cancel();
-    }
-    function speak(txt) {
-      if (!voiceOn || !window.speechSynthesis || !txt) return;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(txt));
-    }
-    function toggleTheme() {
-      const b = document.getElementById("board");
-      b.classList.toggle("board-grid"); b.classList.toggle("board-dark");
-    }
-
-    async function askAI() {
-      const topic = document.getElementById("qInput").value.trim();
-      if (!topic) return;
-      const btn = document.getElementById("askBtn");
-      btn.disabled = true; btn.textContent = "...";
-      document.getElementById("topicTitle").textContent = topic;
-      try {
-        const r = await fetch("/.netlify/functions/tutor", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic })
-        });
-        const data = await r.json();
-        if (!r.ok) throw new Error(data.error || "API error");
-        document.getElementById("topicTitle").textContent = data.title || topic;
-        steps = data.steps || []; idx = 0;
-        renderSteps(); speakStep();
-      } catch (e) {
-        document.getElementById("stepsBox").innerHTML = `<div class="p-3 rounded-xl bg-rose-100 text-rose-900">${e.message}</div>`;
-      } finally {
-        btn.disabled = false; btn.textContent = "Padhao ▶";
+    function fitCanvas() {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const w = Math.max(300, parent.clientWidth);
+      const h = Math.max(260, parent.clientHeight);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        drawAutoDiagram();
       }
     }
 
-    function renderSteps() {
-      const box = document.getElementById("stepsBox");
-      document.getElementById("stepCount").textContent = steps.length ? `${idx + 1} / ${steps.length}` : "0 / 0";
-      box.innerHTML = "";
-      steps.forEach((s, i) => {
-        const d = document.createElement("div");
-        d.className = `p-3 rounded-xl border ${i === idx ? "border-indigo-500 bg-indigo-50 text-slate-900" : "border-slate-200 bg-white/70 text-slate-700"}`;
-        d.innerHTML = `<div class="font-bold text-indigo-700">${s.heading || `Step ${i+1}`}</div><p class="mt-1">${s.hinglish || ""}</p>${s.english ? `<p class="mt-1 text-sm text-slate-600">${s.english}</p>` : ""}${s.formula ? `<div class="mt-2 px-2.5 py-1 rounded bg-blue-100 text-blue-950 text-sm font-mono">${s.formula}</div>` : ""}`;
-        d.onclick = () => { idx = i; renderSteps(); speakStep(); };
-        box.appendChild(d);
+    window.addEventListener("resize", fitCanvas);
+    window.addEventListener("DOMContentLoaded", () => {
+      fitCanvas();
+      drawAutoDiagram();
+    });
+
+    function setPen(color, width) {
+      penColor = color;
+      penWidth = width;
+    }
+
+    function getCanvasPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / (rect.width || 1)) * canvas.width,
+        y: ((clientY - rect.top) / (rect.height || 1)) * canvas.height
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDrawing = true;
+      const pt = getCanvasPoint(e);
+      lastX = pt.x;
+      lastY = pt.y;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDrawing) return;
+      const pt = getCanvasPoint(e);
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.strokeStyle = penColor;
+      ctx.lineWidth = penWidth;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      lastX = pt.x;
+      lastY = pt.y;
+    });
+
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => {
+      canvas.addEventListener(ev, () => {
+        isDrawing = false;
+      });
+    });
+
+    function clearCanvas() {
+      activeDiagramSpec = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = darkMode ? "#020617" : "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawAutoDiagram() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = darkMode ? "#020617" : "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+
+      const fg = darkMode ? "#e2e8f0" : "#0f172a";
+      const accent = darkMode ? "#38bdf8" : "#2563eb";
+      const warn = darkMode ? "#facc15" : "#d97706";
+      const muted = darkMode ? "#94a3b8" : "#475569";
+
+      const spec = activeDiagramSpec;
+      const cx = w / 2;
+      const cy = h / 2 + 10;
+
+      ctx.save();
+      ctx.font = "bold 16px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = warn;
+      ctx.fillText(spec?.title || "Concept Visual Diagram", 18, 28);
+
+      ctx.font = "13px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = muted;
+      ctx.fillText(spec?.subtitle || "Ask a topic to generate a visual diagram or draw freely here", 18, 48);
+
+      const type = (spec?.type || "general").toLowerCase();
+
+      if (type === "moment_of_inertia") {
+        ctx.strokeStyle = muted;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(cx, 65);
+        ctx.lineTo(cx, h - 30);
+        ctx.moveTo(40, cy);
+        ctx.lineTo(w - 40, cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const rw = Math.min(150, w * 0.32);
+        const rh = Math.min(110, h * 0.28);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
+
+        ctx.fillStyle = fg;
+        ctx.fillText("Y-Y axis", cx + 8, 82);
+        ctx.fillText("X-X axis", w - 85, cy - 8);
+        ctx.fillStyle = warn;
+        ctx.fillText(spec?.formula || "I_xx = (b·d³) / 12", 18, h - 18);
+      } else if (type === "stress_strain") {
+        const bw = Math.min(180, w * 0.38);
+        const bh = 46;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+
+        ctx.strokeStyle = warn;
+        ctx.beginPath();
+        ctx.moveTo(cx - bw / 2 - 45, cy);
+        ctx.lineTo(cx - bw / 2, cy);
+        ctx.moveTo(cx + bw / 2, cy);
+        ctx.lineTo(cx + bw / 2 + 45, cy);
+        ctx.stroke();
+
+        ctx.fillStyle = warn;
+        ctx.fillText("← P", cx - bw / 2 - 52, cy - 8);
+        ctx.fillText("P →", cx + bw / 2 + 12, cy - 8);
+        ctx.fillStyle = fg;
+        ctx.fillText(`L0, ΔL  |  ${spec?.formula || "σ = P / A,  ε = ΔL / L0"}`, 18, h - 18);
+      } else if (type === "beam_bending") {
+        const bw = Math.min(220, w * 0.5);
+        const lx = cx - bw / 2;
+        const rx = cx + bw / 2;
+
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(lx, cy);
+        ctx.lineTo(rx, cy);
+        ctx.stroke();
+
+        ctx.strokeStyle = warn;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 55);
+        ctx.lineTo(cx, cy - 4);
+        ctx.stroke();
+
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(lx, cy);
+        ctx.lineTo(lx - 10, cy + 16);
+        ctx.lineTo(lx + 10, cy + 16);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(rx, cy);
+        ctx.lineTo(rx - 10, cy + 16);
+        ctx.lineTo(rx + 10, cy + 16);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = warn;
+        ctx.fillText(spec?.formula || "M_max = (W · L) / 4", 18, h - 18);
+      } else {
+        const boxW = Math.min(150, w * 0.34);
+        const boxH = 44;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - boxW / 2, cy - 60, boxW, boxH);
+        ctx.strokeStyle = warn;
+        ctx.strokeRect(cx - boxW / 2, cy + 12, boxW, boxH);
+
+        ctx.strokeStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 16);
+        ctx.lineTo(cx, cy + 12);
+        ctx.stroke();
+
+        ctx.fillStyle = fg;
+        ctx.fillText(spec?.labelTop || "Core Principle", cx - boxW / 2 + 12, cy - 33);
+        ctx.fillText(spec?.labelBottom || "Exam Application", cx - boxW / 2 + 12, cy + 39);
+        if (spec?.formula) {
+          ctx.fillStyle = warn;
+          ctx.fillText(spec.formula, 18, h - 18);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function setStatusPill(text, tone) {
+      const el = document.getElementById("statusPill");
+      el.textContent = text;
+      el.className = `px-2.5 py-1 rounded-full text-xs font-semibold border ${tone}`;
+    }
+
+    function enableVoiceBanner() {
+      voiceEnabled = true;
+      document.getElementById("voiceToggleBtn").textContent = "🔊 Voice ON";
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance("Voice enabled"));
+      }
+      document.getElementById("voiceBanner").classList.add("hidden");
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      document.getElementById("voiceToggleBtn").textContent = voiceEnabled ? "🔊 Voice ON" : "🔇 Voice OFF";
+      if (!voiceEnabled) stopVoice(false);
+    }
+
+    function toggleAutoPlay() {
+      autoTeachEnabled = !autoTeachEnabled;
+      document.getElementById("autoPlayBtn").textContent = autoTeachEnabled ? "▶ Auto-Teach: ON" : "⏸ Auto-Teach: OFF";
+    }
+
+    function updateRate() {
+      const val = parseFloat(document.getElementById("rateSelect").value);
+      speechRate = Number.isFinite(val) ? val : 1.0;
+    }
+
+    function stopVoice(bumpSession = true) {
+      if (bumpSession) speakSession++;
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function splitIntoChunks(text) {
+      const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) return [];
+      const parts = cleaned.match(/[^.!?।]+[.!?।]?/g) || [cleaned];
+      const chunks = [];
+      for (const p of parts) {
+        const s = p.trim();
+        if (!s) continue;
+        if (s.length <= 180) {
+          chunks.push(s);
+        } else {
+          for (let i = 0; i < s.length; i += 170) {
+            chunks.push(s.slice(i, i + 170));
+          }
+        }
+      }
+      return chunks;
+    }
+
+    function speakChunksSequence(chunks, sessionId, onCompleteStep) {
+      if (!voiceEnabled || !window.speechSynthesis || sessionId !== speakSession) return;
+      if (!chunks.length) {
+        if (typeof onCompleteStep === "function") onCompleteStep();
+        return;
+      }
+
+      const nextText = chunks[0];
+      const rest = chunks.slice(1);
+      const utter = new SpeechSynthesisUtterance(nextText);
+      utter.lang = "hi-IN";
+      utter.rate = speechRate;
+
+      let finished = false;
+      const done = () => {
+        if (finished || sessionId !== speakSession) return;
+        finished = true;
+        if (rest.length > 0) {
+          speakChunksSequence(rest, sessionId, onCompleteStep);
+        } else if (typeof onCompleteStep === "function") {
+          onCompleteStep();
+        }
+      };
+
+      utter.onend = done;
+      utter.onerror = done;
+
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch {
+        done();
+      }
+    }
+
+    function speakStepAt(index, chainNextSteps) {
+      stopVoice(false);
+      const sessionId = ++speakSession;
+      if (!voiceEnabled || !window.speechSynthesis || !stepsData[index]) return;
+
+      const step = stepsData[index];
+      const textToRead = [
+        step.heading ? `${step.heading}.` : "",
+        step.voice || step.hinglish || "",
+        step.english ? `${step.english}.` : ""
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const chunks = splitIntoChunks(textToRead);
+      speakChunksSequence(chunks, sessionId, () => {
+        if (
+          chainNextSteps &&
+          autoTeachEnabled &&
+          sessionId === speakSession &&
+          index + 1 < stepsData.length
+        ) {
+          currentStepIdx = index + 1;
+          renderSteps();
+          speakStepAt(currentStepIdx, true);
+        }
       });
     }
-    function speakStep() { if (steps[idx]) speak(steps[idx].voice || steps[idx].hinglish || ""); }
-    function nextStep() { if (steps.length) { idx = (idx + 1) % steps.length; renderSteps(); speakStep(); } }
-    function prevStep() { if (steps.length) { idx = (idx - 1 + steps.length) % steps.length; renderSteps(); speakStep(); } }
+
+    function speakFromCurrent(chainNextSteps = true) {
+      if (!stepsData.length) return;
+      speakStepAt(currentStepIdx, chainNextSteps);
+    }
+
+    function toggleTheme() {
+      darkMode = !darkMode;
+      const ws = document.getElementById("workspace");
+      const lessonCard = document.getElementById("lessonCard");
+      const canvasCard = document.getElementById("canvasCard");
+      const themeBtn = document.getElementById("themeBtn");
+
+      if (darkMode) {
+        ws.classList.remove("grid-light");
+        ws.classList.add("grid-dark");
+        lessonCard.className = "lg:col-span-6 bg-slate-900/90 text-slate-100 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl";
+        canvasCard.className = "lg:col-span-6 bg-slate-900/90 text-slate-100 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col shadow-xl";
+        themeBtn.textContent = "☀️ Light";
+      } else {
+        ws.classList.remove("grid-dark");
+        ws.classList.add("grid-light");
+        lessonCard.className = "lg:col-span-6 bg-white/95 text-slate-900 border border-slate-300 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-lg";
+        canvasCard.className = "lg:col-span-6 bg-white/95 text-slate-900 border border-slate-300 rounded-2xl p-4 sm:p-5 flex flex-col shadow-lg";
+        themeBtn.textContent = "🌑 Dark";
+      }
+      renderSteps();
+      drawAutoDiagram();
+    }
+
+    function onAskSubmit(event) {
+      event.preventDefault();
+      runTutorQuery();
+    }
+
+    async function runTutorQuery() {
+      const input = document.getElementById("topicInput");
+      const query = input.value.trim();
+      if (!query) {
+        input.focus();
+        return;
+      }
+
+      const mySeq = ++requestSeq;
+      const submitBtn = document.getElementById("askSubmitBtn");
+      const container = document.getElementById("stepsContainer");
+
+      stopVoice(true);
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Padha raha hai...";
+      setStatusPill("Teaching...", "bg-amber-950 text-amber-300 border-amber-700");
+
+      stepsData = [];
+      currentStepIdx = 0;
+      activeDiagramSpec = null;
+      document.getElementById("lessonTitle").textContent = query;
+      document.getElementById("stepCounter").textContent = "0 / 0";
+      container.innerHTML = `<div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-300">Naya lesson aur diagram taiyar ho raha hai: <strong>${escapeHtml(query)}</strong>...</div>`;
+      drawAutoDiagram();
+
+      try {
+        const ts = Date.now();
+        const res = await fetch(`/.netlify/functions/tutor?_=${ts}`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic: query, timestamp: ts })
+        });
+
+        const raw = await res.text();
+        let payload = {};
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          throw new Error("Backend function ne valid JSON nahi bheja.");
+        }
+
+        if (mySeq !== requestSeq) return;
+
+        if (!res.ok) {
+          throw new Error(payload.error || `Request failed (${res.status})`);
+        }
+
+        const freshSteps = Array.isArray(payload.steps) ? payload.steps : [];
+        if (!freshSteps.length) {
+          throw new Error("AI response mein steps khali aaye.");
+        }
+
+        document.getElementById("lessonTitle").textContent = payload.title || query;
+        stepsData = freshSteps;
+        currentStepIdx = 0;
+
+        const firstFormula = freshSteps.find((s) => s.formula)?.formula || "";
+        activeDiagramSpec = {
+          type: payload.diagramType || inferDiagramType(query),
+          title: payload.title || query,
+          subtitle: payload.diagramNote || "Step-by-step concept diagram",
+          formula: firstFormula,
+          labelTop: freshSteps[0]?.heading || "Concept",
+          labelBottom: freshSteps[1]?.heading || "Key Takeaway"
+        };
+
+        setStatusPill("Live Lesson", "bg-emerald-950 text-emerald-300 border-emerald-700");
+        renderSteps();
+        drawAutoDiagram();
+        speakFromCurrent(true);
+      } catch (err) {
+        if (mySeq !== requestSeq) return;
+        setStatusPill("Error", "bg-rose-950 text-rose-300 border-rose-700");
+        container.innerHTML = `<div class="p-4 rounded-xl bg-rose-950/80 border border-rose-700 text-rose-200 font-medium">${escapeHtml(err.message)}</div>`;
+      } finally {
+        if (mySeq === requestSeq) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Padhao ▶";
+        }
+      }
+    }
+
+    function inferDiagramType(q) {
+      const s = q.toLowerCase();
+      if (s.includes("inertia") || s.includes("centroid") || s.includes("axis")) return "moment_of_inertia";
+      if (s.includes("stress") || s.includes("strain") || s.includes("hooke") || s.includes("modulus")) return "stress_strain";
+      if (s.includes("beam") || s.includes("bending") || s.includes("shear")) return "beam_bending";
+      return "general";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderSteps() {
+      const container = document.getElementById("stepsContainer");
+      const counter = document.getElementById("stepCounter");
+      counter.textContent = stepsData.length ? `${currentStepIdx + 1} / ${stepsData.length}` : "0 / 0";
+
+      if (!stepsData.length) return;
+
+      container.innerHTML = stepsData
+        .map((step, i) => {
+          const active = i === currentStepIdx;
+          const cardClass = darkMode
+            ? active
+              ? "bg-indigo-950/70 border-indigo-400 text-white"
+              : "bg-slate-950/70 border-slate-800 text-slate-300"
+            : active
+            ? "bg-indigo-50 border-indigo-500 text-slate-900"
+            : "bg-slate-50 border-slate-200 text-slate-700";
+
+          return `
+            <div onclick="selectStep(${i})" class="p-3.5 rounded-xl border cursor-pointer transition ${cardClass}">
+              <div class="font-bold text-sm sm:text-base ${darkMode ? "text-indigo-300" : "text-indigo-700"}">
+                ${escapeHtml(step.heading || `Step ${i + 1}`)}
+              </div>
+              ${step.hinglish ? `<p class="mt-1.5 text-sm sm:text-base leading-relaxed">${escapeHtml(step.hinglish)}</p>` : ""}
+              ${step.english ? `<p class="mt-1.5 text-xs sm:text-sm ${darkMode ? "text-slate-400" : "text-slate-600"}">${escapeHtml(step.english)}</p>` : ""}
+              ${
+                step.formula
+                  ? `<div class="mt-2 px-3 py-1.5 rounded-lg font-mono text-xs sm:text-sm ${
+                      darkMode ? "bg-slate-900 text-amber-300 border border-slate-700" : "bg-blue-100 text-blue-950"
+                    }">${escapeHtml(step.formula)}</div>`
+                  : ""
+              }
+            </div>
+          `;
+        })
+        .join("");
+
+      const activeCard = container.children[currentStepIdx];
+      if (activeCard) {
+        activeCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function selectStep(i) {
+      currentStepIdx = i;
+      renderSteps();
+      speakStepAt(currentStepIdx, false);
+    }
+
+    function nextStep() {
+      if (!stepsData.length) return;
+      currentStepIdx = (currentStepIdx + 1) % stepsData.length;
+      renderSteps();
+      speakStepAt(currentStepIdx, false);
+    }
+
+    function prevStep() {
+      if (!stepsData.length) return;
+      currentStepIdx = (currentStepIdx - 1 + stepsData.length) % stepsData.length;
+      renderSteps();
+      speakStepAt(currentStepIdx, false);
+    }
   </script>
 </body>
 </html>
