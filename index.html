@@ -26,7 +26,6 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-  <!-- Voice Unlock Strip -->
   <div id="voiceBanner" class="bg-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
     <span>🔊 Bol kar padhne ke liye Enable Voice dabayein</span>
     <button type="button" onclick="enableVoiceBanner()" class="bg-slate-950 text-amber-300 px-3 py-1 rounded-lg font-bold shrink-0">
@@ -34,7 +33,6 @@
     </button>
   </div>
 
-  <!-- Top Bar & Prompt -->
   <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-6 py-3 sticky top-0 z-20 backdrop-blur">
     <div class="max-w-7xl mx-auto flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -90,10 +88,8 @@
     </div>
   </header>
 
-  <!-- Main Workspace -->
   <main id="workspace" class="flex-1 grid-dark p-3 sm:p-5">
     <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 h-full">
-      <!-- Left: Step-by-Step AI Lesson -->
       <section id="lessonCard" class="lg:col-span-6 bg-slate-900/90 text-slate-100 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl">
         <div>
           <div class="flex items-start justify-between gap-2 pb-3 mb-4 border-b border-slate-800">
@@ -135,7 +131,6 @@
         </div>
       </section>
 
-      <!-- Right: Visual Board + Scratchpad -->
       <section id="canvasCard" class="lg:col-span-6 bg-slate-900/90 text-slate-100 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
           <div>
@@ -536,6 +531,61 @@
       runTutorQuery();
     }
 
+    function extractStepsFromPayload(payload, fallbackTopic) {
+      if (!payload || typeof payload !== "object") return [];
+
+      const rawList =
+        (Array.isArray(payload.steps) && payload.steps) ||
+        (Array.isArray(payload.items) && payload.items) ||
+        (Array.isArray(payload.points) && payload.points) ||
+        (Array.isArray(payload.sections) && payload.sections) ||
+        [];
+
+      const normalized = rawList
+        .map((item, index) => {
+          if (typeof item === "string" && item.trim()) {
+            return {
+              heading: `Step ${index + 1}`,
+              hinglish: item.trim(),
+              english: "",
+              formula: "",
+              voice: item.trim()
+            };
+          }
+          if (item && typeof item === "object") {
+            const h = String(item.heading || item.title || `Step ${index + 1}`).trim();
+            const hi = String(item.hinglish || item.explanation || item.text || item.content || "").trim();
+            const en = String(item.english || item.definition || "").trim();
+            const fo = String(item.formula || "").trim();
+            const vo = String(item.voice || hi || en || h).trim();
+            if (hi || en || fo) {
+              return { heading: h, hinglish: hi, english: en, formula: fo, voice: vo };
+            }
+          }
+          return null;
+        })
+        .filter(Boolean);
+
+      if (normalized.length > 0) return normalized;
+
+      const fallbackText = String(payload.explanation || payload.answer || payload.text || payload.message || "").trim();
+      if (fallbackText) {
+        return fallbackText
+          .split(/\n{2,}/)
+          .map((para, i) => para.trim())
+          .filter(Boolean)
+          .map((para, i) => ({
+            heading: `Step ${i + 1}: ${fallbackTopic}`,
+            hinglish: para,
+            english: "",
+            formula: "",
+            voice: para
+          }));
+      }
+
+      return [];
+    }
+
     async function runTutorQuery() {
       const input = document.getElementById("topicInput");
       const query = input.value.trim();
@@ -575,18 +625,18 @@
         try {
           payload = JSON.parse(raw);
         } catch {
-          throw new Error("Backend function ne valid JSON nahi bheja.");
+          throw new Error(raw.trim() ? `Response: ${raw.trim().slice(0, 180)}` : "Backend ne valid JSON nahi bheja.");
         }
 
         if (mySeq !== requestSeq) return;
 
         if (!res.ok) {
-          throw new Error(payload.error || `Request failed (${res.status})`);
+          throw new Error(payload.error || payload.message || `Request failed (${res.status})`);
         }
 
-        const freshSteps = Array.isArray(payload.steps) ? payload.steps : [];
+        const freshSteps = extractStepsFromPayload(payload, query);
         if (!freshSteps.length) {
-          throw new Error("AI response mein steps khali aaye.");
+          throw new Error("Gemini ne koi explanation text nahi bheja. API key ya quota check karein.");
         }
 
         document.getElementById("lessonTitle").textContent = payload.title || query;
